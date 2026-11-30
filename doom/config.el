@@ -283,9 +283,34 @@
 (set-face-attribute 'fringe nil :background "black")
 
 ;; Execute from the *elfeed-search* buffer
-(defalias 'elfeed-backup
-   (kmacro "C-x k RET C-c b C-x d / h o m e / b o b n / P r o j e c t s / c o n t e n t - o f - i n t e r e s t RET M-< C-s g e t _ RET ! RET g")
-   "Backup the elfeed database")
+(defun my/diff-hl-status-no-process-query (original &rest args)
+  "Skip the running-process question for diff-hl's Dired status buffer."
+  (if (equal (buffer-name) " *diff-hl-dired* tmp status")
+      t
+    (apply original args)))
+
+(advice-add 'process-kill-buffer-query-function :around #'my/diff-hl-status-no-process-query)
+
+(defun elfeed-backup ()
+  "Back up the elfeed database"
+  (interactive)
+  (let* ((original-window (selected-window))
+         (directory "/home/bobn/Projects/content-of-interest/")
+         (elfeed-directory (expand-file-name "elfeed/" directory))
+         (script (expand-file-name "get_elfeed.sh" directory))
+         (backup-command (key-binding (kbd "C-c b"))))
+    (when (kill-buffer (current-buffer))
+      (call-interactively backup-command)
+      (let ((default-directory directory))
+        (unwind-protect
+            (shell-command (shell-quote-argument script))
+          (let ((buffer (dired-noselect elfeed-directory)))
+            (with-current-buffer buffer
+              (revert-buffer nil t))
+            (when (window-live-p original-window)
+              (select-window original-window))
+            (switch-to-buffer buffer)
+            (dired-up-directory)))))))
 
 ;; Ghostel
 ;; Add to .zshrc: [[ "${${INSIDE_EMACS-}%%,*}" = 'ghostel' ]] && source "$EMACS_GHOSTEL_PATH/etc/shell/ghostel.zsh"
