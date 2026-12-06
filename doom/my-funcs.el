@@ -227,6 +227,7 @@ If ARG is provided, it sets the counter."
    (interactive)
    (let ((logs-killed (my/kill-all-log-buffers "-log"))
          (output-killed (my/kill-all-log-buffers "Output"))
+         (stderr-killed (my/kill-all-log-buffers "stderr"))
          (warn-killed (my/kill-all-log-buffers "Warnings"))
          (cal-killed (my/kill-all-log-buffers "Calendar"))
          (purr-killed (my/kill-all-log-buffers "purr"))
@@ -234,8 +235,8 @@ If ARG is provided, it sets the counter."
      (run-at-time 2 nil
                   (lambda ()
                     (let ((events-killed (my/kill-all-log-buffers "events")))
-                      (message "Killed %d log, %d events, %d output, %d warn, %d cal, %d purr, and %d dired buffers. %d buffers remaining."
-                               logs-killed events-killed output-killed warn-killed cal-killed purr-killed dired-killed
+                      (message "Killed %d log, %d events, %d output, %d warn, %d cal, %d purr, %d stderr, and %d dired buffers. %d buffers remaining."
+                               logs-killed events-killed output-killed warn-killed cal-killed purr-killed stderr-killed dired-killed
                                (if (fboundp 'consult--buffer-query) (length (consult--buffer-query)) 2))))))))
 
 (defun my/toggle-elfeed-curate-export-backend ()
