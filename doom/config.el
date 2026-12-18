@@ -739,11 +739,66 @@
             ;;(local-set-key (kbd "C-x C-r") #'rebl-eval-last-sexp)
             ))
 ;; Gptel
+
+;; (use-package! gptel
+;;  :config
+;;  (setq! gptel-default-mode 'org-mode
+;;         gptel-backend (gptel-make-openai "ChatGPT" :key 'gptel-api-key :stream t)
+;;         gptel-model 'gpt-6.1-sol))
+
+(defvar my/gptel-openai-backend nil)
+(defvar my/gptel-work-backend nil)
+
 (use-package! gptel
- :config
- (setq! gptel-default-mode 'org-mode
-        gptel-backend (gptel-make-openai "ChatGPT" :key 'gptel-api-key :stream t)
-        gptel-model 'gpt-6.1-sol))
+  :config
+  (setq! my/gptel-openai-backend (gptel-make-openai "ChatGPT" :key 'gptel-api-key :stream t)
+         my/gptel-work-backend (gptel-make-openai "Work"
+                                 :host "portal.ihs.amr-nonprod.devx-eks-stg.dht.live"
+                                 :protocol "https"
+                                 :endpoint "/api/llm/chat/completions"
+                                 :key 'gptel-api-key
+                                 :header (lambda (_info)
+                                           `(("Authorization" . ,(concat "Bearer " gptel-api-key))
+                                             ("X-TFY-METADATA" . "{}")
+                                             ("X-TFY-LOGGING-CONFIG" . "{\"enabled\": true}")))
+                                 :stream t
+                                 :models '(global-bedrock-openai/gpt-6-sol))
+         gptel-default-mode 'org-mode
+         gptel-backend my/gptel-openai-backend
+         gptel-model 'gpt-6.1-sol))
+
+;; Original
+;; (defun my/gptel-use-key (user)
+;;   "Switch gptel API key based on USER (string in authinfo)."
+;;   (interactive
+;;    (list (completing-read "Use API key for user: " '("apikey" "work"))))
+;;   (let ((apikey (auth-source-pick-first-password :host "api.openai.com" :user user)))
+;;        (setq gptel-api-key apikey)
+;;        (setq agent-shell-openai-authentication (agent-shell-openai-make-authentication :api-key apikey)))
+;;   (message "Switched gptel API key to %s" user))
+
+(defun my/gptel-use-key (user)
+  "Switch gptel and Agent Shell API configuration based on USER."
+  (interactive
+   (list (completing-read "Use API key for user: " '("apikey" "work") nil t)))
+  (let* ((work-p (string= user "work"))
+         (host (if work-p
+                   "portal.ihs.amr-nonprod.devx-eks-stg.dht.live"
+                 "api.openai.com"))
+         (base-url (concat "https://" host (if work-p "/api/llm" "/v1")))
+         (apikey (auth-source-pick-first-password :host host :user user)))
+    (unless apikey (user-error "No API key found for %s at %s" user host))
+    ;; Configure gptel
+    (setq gptel-api-key apikey
+          gptel-backend (if work-p my/gptel-work-backend my/gptel-openai-backend)
+          gptel-model (if work-p 'global-bedrock-openai/gpt-6-sol 'gpt-6.1-sol))
+    (setq agent-shell-openai-codex-acp-command
+          (if work-p
+              '("codex-acp" "-c" "model_provider=work")
+            '("codex-acp" "-c" "model_provider=openai")))
+    ;; Configure Agent Shell authentication
+    (setq agent-shell-openai-authentication (agent-shell-openai-make-authentication :api-key apikey))
+    (message "Switched gptel and agent-shell to %s (%s)" user base-url)))
 
 (global-set-key (kbd "C-c RET") 'gptel-send)
 (global-set-key (kbd "C-c m") 'gptel-menu)
@@ -754,9 +809,27 @@
 ;; Omarchy: sudo npm install -g @agentclientprotocol/codex-acp
 (require 'acp)
 (require 'agent-shell)
+
+;; (setq agent-shell-openai-authentication
+;;       (agent-shell-openai-make-authentication
+;;        :api-key (lambda () (auth-source-pick-first-password :host "api.openai.com" :user "apikey"))))
+;; (when (my/is-archlinux-dev)
+;;   (after! agent-shell
+;;     (add-to-list
+;;      'agent-shell-mcp-servers
+;;      '((name . "airview-device-metadata")
+;;        (command . "node")
+;;        (args . ("/home/bobn/Projects/airview-metadata-server/mcp-server/dist/index.js"))
+;;        (env . (((name . "METADATA_BASE_URL")
+;;                 (value . "http://localhost:5050/metadata/v1"))))))))
+
 (setq agent-shell-openai-authentication
       (agent-shell-openai-make-authentication
-       :api-key (lambda () (auth-source-pick-first-password :host "api.openai.com" :user "apikey"))))
+       :api-key (lambda ()
+                  (auth-source-pick-first-password
+                   :host "api.openai.com"
+                   :user "apikey"))))
+
 (when (my/is-archlinux-dev)
   (after! agent-shell
     (add-to-list
@@ -767,6 +840,17 @@
        (env . (((name . "METADATA_BASE_URL")
                 (value . "http://localhost:5050/metadata/v1"))))))))
 (global-set-key (kbd "C-x a") 'agent-shell)
+
+;; ~/.codex/config.toml
+;; [model_providers.work]
+;; name = "Work AI Portal"
+;; base_url = "https://portal.ihs.amr-nonprod.devx-eks-stg.dht.live/api/llm"
+;; env_key = "OPENAI_API_KEY"
+;; wire_api = "responses"
+
+;; [model_providers.work.http_headers]
+;; "X-TFY-METADATA" = '{}'
+;; "X-TFY-LOGGING-CONFIG" = '{"enabled": true}'
 
 ;; Purr
 (purr-mode 1)
