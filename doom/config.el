@@ -744,7 +744,7 @@
 ;;  :config
 ;;  (setq! gptel-default-mode 'org-mode
 ;;         gptel-backend (gptel-make-openai "ChatGPT" :key 'gptel-api-key :stream t)
-;;         gptel-model 'gpt-6.1-sol))
+;;         gptel-model 'gpt-6.2-sol))
 
 (defvar my/gptel-openai-backend nil)
 (defvar my/gptel-work-backend nil)
@@ -765,7 +765,7 @@
                                  :models '(global-bedrock-openai/gpt-6-sol))
          gptel-default-mode 'org-mode
          gptel-backend my/gptel-openai-backend
-         gptel-model 'gpt-6.1-sol))
+         gptel-model 'gpt-6.2-sol))
 
 ;; Original
 ;; (defun my/gptel-use-key (user)
@@ -791,7 +791,7 @@
     ;; Configure gptel
     (setq gptel-api-key apikey
           gptel-backend (if work-p my/gptel-work-backend my/gptel-openai-backend)
-          gptel-model (if work-p 'global-bedrock-openai/gpt-6-sol 'gpt-6.1-sol))
+          gptel-model (if work-p 'global-bedrock-openai/gpt-6-sol 'gpt-6.2-sol))
     (setq agent-shell-openai-codex-acp-command
           (if work-p
               '("codex-acp" "-c" "model_provider=work")
